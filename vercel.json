@@ -3,11 +3,14 @@
   "services": {
     "frontend": {
       "root": "frontend",
-      "framework": "nextjs"
+      "framework": "nextjs",
+      "installCommand": "npm ci --include=dev"
     },
     "backend": {
       "root": "backend",
       "framework": "nestjs",
+      "installCommand": "npm ci --include=dev",
+      "buildCommand": "npm run build && node dist/database/migrate-and-seed.js",
       "rewrites": [
         { "source": "/api/:path(.*)?", "destination": "/:path" }
       ]
