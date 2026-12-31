@@ -1,14 +1,19 @@
 # Alvix Education Consultancy Portal
 
-An enterprise-grade, full-stack visa and university application management platform built for overseas education agencies, educational consultancies, and international student advisory teams. 
+An enterprise-grade, full-stack visa and university application management platform built for overseas education agencies, educational consultancies, and international student advisory teams — available on both **web** and **Android mobile (Expo / React Native)**.
 
 The system streamlines the entire student placement lifecycle—from candidate onboarding and financial sponsor auditing to degree selection, document verification checklists, university application tracking, and automated PDF dossier printing.
+
+- **Live Web Portal:** https://alvix-portal-eta.vercel.app (Student portal login at `/applicant-login`, Staff login at `/admin-login`)
+- **Production API:** https://alvix-portal-eta.vercel.app/api
+- **Android APK Download (v1.0.0):** [Direct APK](https://github.com/iamsadattt/alvix-p0rtal/releases/download/v1.0.0/application-d90b4cb9-16ea-4f74-8090-e36919a062d6.apk) · [All Releases](https://github.com/iamsadattt/alvix-p0rtal/releases/latest)
 
 ---
 
 ## Table of Contents
 
 - [Overview](#overview)
+- [Repository Structure](#repository-structure)
 - [System Architecture](#system-architecture)
 - [Tech Stack](#tech-stack)
 - [Key Features](#key-features)
@@ -20,6 +25,7 @@ The system streamlines the entire student placement lifecycle—from candidate o
   - [Analytics & Real-Time Operational Dashboard](#analytics--real-time-operational-dashboard)
   - [Reporting, Excel Export & Vector PDF Generation](#reporting-excel-export--vector-pdf-generation)
   - [Security & Data Normalization](#security--data-normalization)
+- [Mobile App (Expo / React Native)](#mobile-app-expo--react-native)
 - [Operational Workflows](#operational-workflows)
   - [1. Authentication & Session Flow](#1-authentication--session-flow)
   - [2. Student Onboarding & Document Verification Flow](#2-student-onboarding--document-verification-flow)
@@ -38,8 +44,10 @@ The system streamlines the entire student placement lifecycle—from candidate o
   - [Prerequisites](#prerequisites)
   - [Backend Setup](#backend-setup)
   - [Frontend Setup](#frontend-setup)
+  - [Mobile Setup](#mobile-setup)
   - [Default Credentials](#default-credentials)
 - [Environment Variables](#environment-variables)
+- [Production Deployment (Vercel Services + Neon + EAS)](#production-deployment-vercel-services--neon--eas)
 - [Security Guidelines & Production Deployment](#security-guidelines--production-deployment)
 
 ---
@@ -58,18 +66,31 @@ The **Alvix Education Consultancy Portal** solves the operational friction that 
 
 ---
 
+## Repository Structure
+
+```text
+alvix-portal/
+├── backend/        # NestJS 10 REST API, TypeORM migrations/seed, PDFKit & ExcelJS
+├── frontend/       # Next.js 14 App Router web portal (admin & applicant)
+├── mobile/         # Expo SDK 58 / React Native Android app (full feature parity)
+└── vercel.json     # Vercel Services config routing /api/* -> backend and /* -> frontend
+```
+
+---
+
 ## System Architecture
 
-The portal employs a decoupled client-server architecture with secure server-side rewrites to eliminate cross-site cookie and CORS complexities:
+The portal uses a decoupled backend REST API serving both the **Next.js web portal** (via same-origin `HttpOnly` cookies) and the **Expo React Native mobile app** (via `Authorization: Bearer` JWTs and atomic rotating refresh tokens):
 
 ```mermaid
 graph TD
-    User([Browser Client])
+    WebUser([Browser Client])
+    MobileUser([Android / Expo Client])
 
     subgraph Frontend ["Next.js 14 (App Router)"]
         UI[Admin & Applicant UI]
-        MW[Edge Middleware: Cookie Session Guard]
-        Proxy[Rewrites Engine: /api/* -> NestJS:4000]
+        Layouts[Node Layouts: Cookie Session Guard]
+        Proxy[Local Rewrite / Vercel Services: /api/* -> NestJS]
     end
 
     subgraph Backend ["NestJS 10 (Node.js REST API)"]
@@ -82,15 +103,16 @@ graph TD
         XLS[ExcelJS Engine]
     end
 
-    subgraph Database ["PostgreSQL / Supabase"]
+    subgraph Database ["PostgreSQL / Neon"]
         Seq[(application_id_seq)]
-        Tables[(10 Relational Tables)]
+        Tables[(11 Relational Tables)]
     end
 
-    User -->|Views / Routes| UI
-    UI --> MW
+    WebUser -->|Views / Routes| UI
+    UI --> Layouts
     UI -->|API Requests: /api/...| Proxy
-    Proxy -->|Internal Proxy Request| Guard
+    Proxy -->|HttpOnly access_token Cookie| Guard
+    MobileUser -->|HTTPS Bearer + Refresh Token| Guard
     Guard --> Throttle
     Throttle --> Ctrl
     Ctrl --> Svc
@@ -103,7 +125,8 @@ graph TD
 
 ### Key Architectural Highlights
 
-- **First-Party Cookie Proxying**: The Next.js frontend proxies `/api/*` requests directly to the NestJS backend via `rewrites()`. Browsers treat the backend session cookie (`access_token`) as a same-origin `HttpOnly` cookie, protecting against Cross-Site Scripting (XSS) and avoiding third-party cookie restrictions.
+- **Dual Session Architecture**: Web clients use same-origin `HttpOnly` `access_token` cookies via Next.js/Vercel Services routing, while mobile clients use `Authorization: Bearer` access JWTs paired with single-use rotating refresh tokens persisted in PostgreSQL (`refresh_tokens`) with atomic `UPDATE ... RETURNING` rotation.
+- **Node Layout Route Protection**: Cookie checks run inside Next.js Node Server Component layouts (`frontend/app/admin/layout.tsx` and `frontend/app/applicant/layout.tsx`) instead of Edge Middleware so the frontend runs smoothly inside Vercel Services.
 - **Fail-Safe Global Exception Mapping**: Custom `DbExceptionFilter` intercepts native PostgreSQL integrity exceptions (e.g. unique constraint violations, foreign key conflicts) and returns standardized 4xx JSON errors rather than generic 500 server crashes.
 - **Concurrent-Safe Sequences**: Human-readable Application IDs (`APP-2026-000123`) are generated atomically from a dedicated database sequence (`application_id_seq`), preventing race conditions in high-concurrency environments.
 
@@ -118,8 +141,8 @@ graph TD
 | **Node.js 20+** | Runtime | Server execution environment |
 | **TypeScript 5** | Language | End-to-end type safety, decorators, and DTO definitions |
 | **TypeORM 0.3** | Object-Relational Mapper | Migration-driven schema management, query builders, entity subscribers |
-| **PostgreSQL / Supabase** | Relational Database | Connection pooling, sequences, relational foreign key constraints, `pgcrypto` |
-| **Passport & JWT** | Authentication | Stateless authentication using JSON Web Tokens inside `HttpOnly` cookies |
+| **PostgreSQL / Neon** | Relational Database | Connection pooling (capped for serverless), sequences, foreign key constraints, `pgcrypto` |
+| **Passport & JWT** | Authentication | Dual strategy: `Authorization: Bearer` header (mobile) or `HttpOnly` cookie (web) |
 | **Argon2** | Password Hashing | Memory-hard cryptographic hashing with timing-equalizer protection |
 | **ExcelJS 4** | Spreadsheet Generation | Formatted Excel (`.xlsx`) export with auto-sized columns and custom date formats |
 | **PDFKit 0.15** | Vector PDF Generation | Programmatic PDF creation for applicant files and university application sheets |
@@ -134,7 +157,18 @@ graph TD
 | **React 18** | UI Library | Component-driven user interface, context providers, state hooks |
 | **Tailwind CSS v4** | CSS Framework & Styling | Modern styling engine integrated with custom CSS tokens |
 | **React Icons (`react-icons/ri`)** | Iconography | Remix Icon pack for clean, accessible visual indicators |
-| **Next.js Middleware** | Route Protection | Edge-level cookie inspection for smooth client redirect handling |
+| **Server Layout Guards** | Route Protection | Node Server Component cookie checks in `admin/layout.tsx` and `applicant/layout.tsx` |
+
+### Mobile App (`mobile/`)
+| Technology | Role | Details |
+|---|---|---|
+| **Expo SDK 58** | Mobile Platform & Build Tooling | Managed workflow, EAS Cloud Build for signed Android APKs |
+| **Expo Router** | File-Based Navigation | Nested `(staff)/(tabs)` + `JSStack` sub-pages and `(applicant)` tabs |
+| **React Native `0.88.2` / React `19.3.0`** | UI Runtime | Native-driver animations (`Animated`), `useWindowDimensions`, edge-to-edge safe areas |
+| **TypeScript `6.0.3`** | Language | Strict typing across screens, modals, API helpers, and models |
+| **`expo-secure-store`** | Encrypted Token Storage | Stores access and rotating refresh tokens securely on device |
+| **`expo-file-system` & `expo-sharing`** | Document & Report Handling | Authenticated downloads and native share sheets for PDFs and `.xlsx` exports |
+| **`expo-linear-gradient` & `@expo/vector-icons`** | Styling & Icons | Modern auth gradients and Ionicons iconography |
 
 ---
 
@@ -259,15 +293,46 @@ The portal provides 3 distinct permission tiers:
 
 - **Uppercase TypeORM Subscriber**:
   - Automatically trims and converts every text column to `UPPERCASE` on insert and update across all entities.
-  - Case-sensitive exceptions (`email`, `website`, and `passwordHash`) are preserved untouched.
+  - Case-sensitive exceptions (`email`, `website`, `passwordHash`, and `tokenHash`) are preserved untouched.
 - **Timing Attack Resistance**:
   - Uses Argon2 hashing with an internal timing equalizer: verifies against a dummy hash when an account does not exist to prevent username enumeration attacks.
+- **Rotating Refresh Token Protection**:
+  - Mobile refresh tokens are SHA-256 hashed before storage (`refresh_tokens`), rotated atomically on use (`UPDATE ... RETURNING` prevents replay), and revoked on logout or password change.
 - **Hardened HTTP Headers**:
   - Helmet configured with Content Security Policy, strict MIME sniffing protection, clickjacking protection (`frameguard: deny`), and HSTS.
 - **Tiered Throttling Protection**:
   - Global: 60 requests/minute per IP.
   - Burst: 10 requests/second.
   - Authentication: Max 5 login or password attempts per 2-minute window per IP.
+  - Mobile Token Refresh: Max 30 requests/minute per IP.
+
+---
+
+## Mobile App (Expo / React Native)
+
+The `mobile/` app provides **full feature parity** with the web portal across all 3 roles (`SUPER_ADMIN`, `ADMIN`, and `APPLICANT`), targeting Android (`com.alvix.portal`):
+
+- **Staff Portal (`/(staff)`)**:
+  - **Dashboard:** Live KPI tiles, applicant growth stats, passport expiry & bank maturity watchlists, document/status/university/program/country breakdowns, and quick application status updates.
+  - **Applicants:** Search, pagination, create/edit applicants, Excel (`.xlsx`) export, and full **Applicant Dossier** (personal & financial info, password reset, standard 11-item checklist, custom docs, inline status updates, applications, and dossier PDF sharing).
+  - **Applications:** Search, multi-field filters (status, area, university, program, major, intake), create/edit/delete (`SUPER_ADMIN`), Excel export, and application PDF sharing.
+  - **Manage:** Full CRUD for **Universities**, **Degree Programs**, **Majors**, **Geographic Areas**, **Admission Intakes**, and **Staff Users** (`SUPER_ADMIN` only).
+  - **Account:** Role summary, change password, and sign out.
+- **Student / Applicant Portal (`/(applicant)`)**:
+  - **Home:** Greeting hero card, quick dossier PDF download/share, completion counters, expiry/maturity reminders, and recent applications.
+  - **Applications:** Stage progress bars, counselor notes, and PDF sheet download/share.
+  - **Documents:** Live completion progress bar and filterable checklist (`All`, `Pending`, `Received`, `Verified`, `Rejected`).
+  - **Profile:** Personal/passport, contact, and financial/sponsor details, dossier PDF export, change password, and sign out.
+- **UI & Transitions**:
+  - Flash-free **tap-only directional horizontal slides** (`240ms`, ease-out cubic, `opacity: 1`) across both staff (`Dashboard · Applicants · Applications · Manage · Account`) and student (`Home · Applications · Documents · Profile`) bottom nav bars, with anchored navy headers, Material 3 active tab pills, and no oversized Android tap ripple.
+  - Matching **`240ms` edge-to-edge stack slides** on all Manage sub-pages and Applicant Dossiers via `expo-router/js-stack` (replacing Android `NativeStack`'s hardcoded `400ms`).
+  - Custom Alvix Education logo launcher and adaptive Android icons (`#EAF4FE`).
+  - Single-flight token refresh inside `mobile/src/lib/api.ts` so expired access tokens refresh transparently without signing users out.
+- **Android APK Download**:
+  - Download **v1.0.0** directly: [application-d90b4cb9-16ea-4f74-8090-e36919a062d6.apk](https://github.com/iamsadattt/alvix-p0rtal/releases/download/v1.0.0/application-d90b4cb9-16ea-4f74-8090-e36919a062d6.apk) (or browse [GitHub Releases](https://github.com/iamsadattt/alvix-p0rtal/releases/latest)).
+  - Built with `https://alvix-portal-eta.vercel.app/api` baked in (HTTPS only; `usesCleartextTraffic` disabled).
+- **Dependency Pinning**:
+  - `mobile/package.json` includes `"overrides"` pinning `react-dom` (`19.3.0`), `react-native-gesture-handler` (`~3.3.0`), `react-native-reanimated` (`4.7.1`), and `react-native-worklets` (`0.13.3`) to match Expo SDK 58's bundled native manifest and avoid EAS Gradle C++ mismatches.
 
 ---
 
@@ -356,11 +421,15 @@ All backend endpoints are prefixed with `/api` through the Next.js rewrite proxy
 
 | Method | Endpoint | Required Role | Description | Payload / Parameters |
 |---|---|---|---|---|
-| `POST` | `/api/auth/admin/login` | Public (Rate Limited) | Authenticate admin / super admin user | `{ email, password }` |
-| `POST` | `/api/auth/applicant/login` | Public (Rate Limited) | Authenticate applicant via passport number | `{ passportNumber, password }` |
+| `POST` | `/api/auth/admin/login` | Public (Rate Limited) | Authenticate admin / super admin (sets `HttpOnly` cookie) | `{ email, password }` |
+| `POST` | `/api/auth/applicant/login` | Public (Rate Limited) | Authenticate applicant via passport number (sets `HttpOnly` cookie) | `{ passportNumber, password }` |
+| `POST` | `/api/auth/mobile/admin/login` | Public (Rate Limited) | Authenticate staff for mobile (returns `{ accessToken, refreshToken, user }`) | `{ email, password }` |
+| `POST` | `/api/auth/mobile/applicant/login` | Public (Rate Limited) | Authenticate applicant for mobile (returns `{ accessToken, refreshToken, user }`) | `{ passportNumber, password }` |
+| `POST` | `/api/auth/mobile/refresh` | Public (`30/min`) | Atomically rotate refresh token and issue new access token | `{ refreshToken }` |
+| `POST` | `/api/auth/mobile/logout` | Public | Revoke mobile refresh token | `{ refreshToken }` |
 | `POST` | `/api/auth/logout` | Public | Clears `access_token` session cookie | None |
 | `GET` | `/api/auth/me` | Authenticated | Retrieve current user's session payload | Returns `{ sub, role }` |
-| `POST` | `/api/auth/change-password` | Any Authenticated | Change own account password | `{ currentPassword, newPassword }` |
+| `POST` | `/api/auth/change-password` | Any Authenticated | Change own account password (revokes active refresh tokens) | `{ currentPassword, newPassword }` |
 
 ---
 
@@ -481,7 +550,7 @@ Restricted exclusively to `SUPER_ADMIN`:
 
 ## Database Schema & Data Model
 
-The database comprises 10 relational tables structured around PostgreSQL integrity standards:
+The database comprises 11 relational tables structured around PostgreSQL integrity standards:
 
 ```mermaid
 erDiagram
@@ -494,6 +563,16 @@ erDiagram
         boolean is_active
         timestamptz created_at
         timestamptz updated_at
+    }
+
+    refresh_tokens {
+        uuid id PK
+        uuid subject_id
+        varchar role
+        varchar token_hash UK
+        timestamptz expires_at
+        timestamptz revoked_at
+        timestamptz created_at
     }
 
     applicants {
@@ -697,6 +776,40 @@ erDiagram
 
 ---
 
+### Mobile Setup
+
+1. **Navigate to the mobile directory**:
+   ```bash
+   cd mobile
+   ```
+
+2. **Install dependencies**:
+   ```bash
+   npm ci
+   ```
+   *(On Windows PowerShell where script execution policy blocks `.ps1`, use `npm.cmd` and `npx.cmd`.)*
+
+3. **Start Expo Metro and launch on Android emulator**:
+   ```bash
+   npx expo start --android
+   ```
+   - In local development, the app defaults to `http://10.0.2.2:4000` (Android emulator host loopback to your NestJS server).
+   - You can also override the server URL from the login screen's server toggle when testing locally.
+
+4. **Typecheck & verify bundle**:
+   ```bash
+   npx tsc --noEmit
+   npx expo export --platform android --output-dir dist-verify
+   ```
+
+5. **Build a signed Android APK via Expo EAS**:
+   ```bash
+   npx --yes eas-cli@latest build --platform android --profile preview
+   ```
+   The `preview` and `production` profiles in `mobile/eas.json` bake in `EXPO_PUBLIC_API_URL=https://alvix-portal-eta.vercel.app/api`.
+
+---
+
 ### Default Credentials
 
 After running `npm run seed`:
@@ -720,8 +833,9 @@ After running `npm run seed`:
 |---|---|---|---|
 | `NODE_ENV` | String | `development` | Environment mode (`development` \| `production`) |
 | `PORT` | Number | `4000` | Port for the NestJS server |
-| `DATABASE_URL` | String | *Required* | PostgreSQL connection string |
-| `DATABASE_SSL` | Boolean | `false` | Enable SSL for remote databases (e.g. Supabase, RDS) |
+| `DATABASE_URL` | String | *Required* | PostgreSQL connection string (pooled URL on Neon) |
+| `DATABASE_URL_UNPOOLED` | String | *Optional* | Direct Neon URL used automatically for schema migrations if provided |
+| `DATABASE_SSL` | Boolean | `false` | Enable SSL for remote databases (e.g. Neon, Supabase, RDS) |
 | `JWT_SECRET` | String | *Required* | Secret key used to sign session JWTs |
 | `FRONTEND_ORIGIN` | String | `http://localhost:3000` | Allowed CORS origin for browser requests |
 | `SEED_ADMIN_EMAIL` | String | `admin@example.com` | Email address for initial super admin account |
@@ -731,7 +845,30 @@ After running `npm run seed`:
 
 | Variable | Type | Default | Description |
 |---|---|---|---|
-| `BACKEND_URL` | String | `http://localhost:4000` | Target URL for Next.js internal `/api/*` rewrite proxy |
+| `BACKEND_URL` | String | `http://localhost:4000` | Target URL for Next.js local `/api/*` rewrite proxy |
+
+### Mobile (`mobile/eas.json` / shell env)
+
+| Variable | Type | Default | Description |
+|---|---|---|---|
+| `EXPO_PUBLIC_API_URL` | String | `http://10.0.2.2:4000` | Baked API base URL (`https://alvix-portal-eta.vercel.app/api` in EAS `preview`/`production` profiles) |
+
+---
+
+## Production Deployment (Vercel Services + Neon + EAS)
+
+1. **Web & API (`vercel.json` — Vercel Services)**:
+   - Single Vercel project (`alvix-portal`) deploys both `frontend/` (Next.js 14) and `backend/` (NestJS 10 on Fluid Compute).
+   - Top-level rewrites route `/api/(.*)` to `backend` (which strips `/api` via a service-scoped rewrite) and `/(.*)` to `frontend`.
+   - Both services specify `installCommand: "npm ci --include=dev"` so build tools like `@nestjs/cli` and `typescript` install even with `NODE_ENV=production`.
+   - Backend `buildCommand` runs `npm run build && node dist/database/migrate-and-seed.js` so pending TypeORM migrations and idempotent seeding execute automatically on deploy.
+2. **Database (Neon Postgres)**:
+   - Attached via the Vercel Marketplace integration (injecting encrypted `DATABASE_URL` and `DATABASE_URL_UNPOOLED`).
+   - Set `DATABASE_SSL=true` in Vercel environment variables; `backend/src/config/database.config.ts` caps the pool at `max: 5` connections for serverless safety.
+3. **Android APK (Expo EAS)**:
+   - Linked to `@sadat_samin/alvix-portal` (`com.alvix.portal`).
+   - `eas build --platform android --profile preview` generates a signed installable `.apk` pointing directly at `https://alvix-portal-eta.vercel.app/api`.
+   - Because EAS artifact links expire after 14 days, upload finished `.apk` files to **[GitHub Releases](https://github.com/iamsadattt/alvix-p0rtal/releases)** for permanent sharing.
 
 ---
 
