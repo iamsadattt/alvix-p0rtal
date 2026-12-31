@@ -2,6 +2,7 @@
   "expo": {
     "name": "Alvix Portal",
     "slug": "alvix-portal",
+    "owner": "sadat_samin",
     "scheme": "alvix",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -28,6 +29,16 @@
       "expo-router",
       "expo-secure-store",
       "expo-sharing"
-    ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "24f9deb1-f8fa-4527-80f9-cae49aa53b33"
+      }
+    }
   }
 }
