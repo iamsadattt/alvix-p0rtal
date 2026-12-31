@@ -3,7 +3,6 @@ import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { FadeInView } from '../../components/motion';
 import {
   Card,
   ErrorBanner,
@@ -84,34 +83,32 @@ export default function ApplicantHomeScreen() {
       <ErrorBanner message={err} />
 
       {me && (
-        <FadeInView duration={360} offsetY={16} scaleFrom={0.97}>
-          <LinearGradient colors={[colors.brand900, colors.brand700]} style={styles.hero}>
-            <Text style={styles.heroGreeting}>Welcome back,</Text>
-            <Text style={styles.heroName}>{fullName(me.firstName, me.lastName)}</Text>
-            <View style={styles.heroMeta}>
-              <Ionicons name="card-outline" size={14} color="#bfdbfe" />
-              <Text style={styles.heroMetaText}>Passport {me.passportNumber}</Text>
-            </View>
-            <View style={styles.heroBtns}>
-              <PrimaryButton
-                title="Dossier PDF"
-                icon="document-text-outline"
-                loading={pdfBusy}
-                onPress={openDossier}
-                style={{ flex: 1 }}
-              />
-              <OutlineButton
-                title="Documents"
-                icon="checkmark-done-outline"
-                onPress={() => router.push('/(applicant)/documents')}
-                style={{ flex: 1, backgroundColor: 'rgba(255,255,255,0.95)' }}
-              />
-            </View>
-          </LinearGradient>
-        </FadeInView>
+        <LinearGradient colors={[colors.brand900, colors.brand700]} style={styles.hero}>
+          <Text style={styles.heroGreeting}>Welcome back,</Text>
+          <Text style={styles.heroName}>{fullName(me.firstName, me.lastName)}</Text>
+          <View style={styles.heroMeta}>
+            <Ionicons name="card-outline" size={14} color="#bfdbfe" />
+            <Text style={styles.heroMetaText}>Passport {me.passportNumber}</Text>
+          </View>
+          <View style={styles.heroBtns}>
+            <PrimaryButton
+              title="Dossier PDF"
+              icon="document-text-outline"
+              loading={pdfBusy}
+              onPress={openDossier}
+              style={{ flex: 1 }}
+            />
+            <OutlineButton
+              title="Documents"
+              icon="checkmark-done-outline"
+              onPress={() => router.push('/(applicant)/documents')}
+              style={{ flex: 1, backgroundColor: 'rgba(255,255,255,0.95)' }}
+            />
+          </View>
+        </LinearGradient>
       )}
 
-      <FadeInView delay={90} offsetY={12} style={styles.statsRow}>
+      <View style={styles.statsRow}>
         <StatTile
           value={apps.length}
           title="Applications"
@@ -126,7 +123,7 @@ export default function ApplicantHomeScreen() {
           accent={colors.ok}
           onPress={() => router.push('/(applicant)/documents')}
         />
-      </FadeInView>
+      </View>
 
       {passportDays !== null && passportDays <= 180 && (
         <Card style={styles.alertWarn}>

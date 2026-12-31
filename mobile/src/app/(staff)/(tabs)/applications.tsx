@@ -10,8 +10,8 @@ import {
 } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ApplicationModal } from '../../components/ApplicationModal';
-import { FormModal, SelectField } from '../../components/FormModal';
+import { ApplicationModal } from '../../../components/ApplicationModal';
+import { FormModal, SelectField } from '../../../components/FormModal';
 import {
   Card,
   EmptyState,
@@ -21,11 +21,11 @@ import {
   OutlineButton,
   PrimaryButton,
   StatusBadge,
-} from '../../components/ui';
-import { useAuth } from '../../context/AuthContext';
-import { api, downloadAndShareXlsx } from '../../lib/api';
-import { APPLICATION_STATUSES, formatDate, fullName, label, todayIso } from '../../lib/format';
-import { colors, spacing } from '../../lib/theme';
+} from '../../../components/ui';
+import { useAuth } from '../../../context/AuthContext';
+import { api, downloadAndShareXlsx } from '../../../lib/api';
+import { APPLICATION_STATUSES, formatDate, fullName, label, todayIso } from '../../../lib/format';
+import { colors, spacing } from '../../../lib/theme';
 import type {
   ApplicationItem,
   Area,
@@ -34,7 +34,7 @@ import type {
   PagedResponse,
   Program,
   University,
-} from '../../lib/types';
+} from '../../../lib/types';
 
 const PAGE_SIZE = 20;
 

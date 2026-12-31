@@ -2,8 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { FadeInView } from '../../components/motion';
-import { StatusSheet } from '../../components/StatusSheet';
+import { StatusSheet } from '../../../components/StatusSheet';
 import {
   Card,
   ErrorBanner,
@@ -12,11 +11,11 @@ import {
   SectionHeader,
   StatTile,
   StatusBadge,
-} from '../../components/ui';
-import { api, downloadAndSharePdf, patch } from '../../lib/api';
-import { APPLICATION_STATUSES, formatDate, fullName, label, urgencyLabel } from '../../lib/format';
-import { colors, spacing } from '../../lib/theme';
-import type { DashboardStats } from '../../lib/types';
+} from '../../../components/ui';
+import { api, downloadAndSharePdf, patch } from '../../../lib/api';
+import { APPLICATION_STATUSES, formatDate, fullName, label, urgencyLabel } from '../../../lib/format';
+import { colors, spacing } from '../../../lib/theme';
+import type { DashboardStats } from '../../../lib/types';
 
 function BreakdownBars({ rows, color }: { rows: { label: string; count: number }[]; color: string }) {
   const max = Math.max(1, ...rows.map((r) => r.count));
@@ -76,7 +75,7 @@ export default function StaffDashboardScreen() {
 
       {stats && (
         <>
-          <FadeInView delay={0} offsetY={12} style={styles.grid}>
+          <View style={styles.grid}>
             <StatTile
               value={stats.totals.applicants}
               title="Applicants"
@@ -132,23 +131,21 @@ export default function StaffDashboardScreen() {
               accent={colors.purple}
               onPress={() => router.push('/(staff)/intakes')}
             />
-          </FadeInView>
+          </View>
 
-          <FadeInView delay={90} offsetY={14}>
-            <Card>
-              <SectionHeader title="New Applicants Growth" />
-              <View style={styles.growthRow}>
-                <View style={styles.growthBox}>
-                  <Text style={styles.growthNum}>{stats.applicantsOverTime?.thisMonth ?? 0}</Text>
-                  <Text style={styles.rowSub}>This month</Text>
-                </View>
-                <View style={styles.growthBox}>
-                  <Text style={styles.growthNum}>{stats.applicantsOverTime?.lastMonth ?? 0}</Text>
-                  <Text style={styles.rowSub}>Last month</Text>
-                </View>
+          <Card>
+            <SectionHeader title="New Applicants Growth" />
+            <View style={styles.growthRow}>
+              <View style={styles.growthBox}>
+                <Text style={styles.growthNum}>{stats.applicantsOverTime?.thisMonth ?? 0}</Text>
+                <Text style={styles.rowSub}>This month</Text>
               </View>
-            </Card>
-          </FadeInView>
+              <View style={styles.growthBox}>
+                <Text style={styles.growthNum}>{stats.applicantsOverTime?.lastMonth ?? 0}</Text>
+                <Text style={styles.rowSub}>Last month</Text>
+              </View>
+            </View>
+          </Card>
 
           <SectionHeader
             title="Passports Expiring (≤ 6 mo)"

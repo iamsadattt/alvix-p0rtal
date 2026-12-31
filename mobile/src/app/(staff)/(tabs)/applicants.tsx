@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ApplicantFormModal } from '../../components/ApplicantFormModal';
+import { ApplicantFormModal } from '../../../components/ApplicantFormModal';
 import {
   Card,
   EmptyState,
@@ -18,12 +18,12 @@ import {
   LoadingView,
   OutlineButton,
   PrimaryButton,
-} from '../../components/ui';
-import { useAuth } from '../../context/AuthContext';
-import { api, downloadAndShareXlsx } from '../../lib/api';
-import { formatDate, fullName, todayIso } from '../../lib/format';
-import { colors, radius, spacing } from '../../lib/theme';
-import type { Applicant, PagedResponse } from '../../lib/types';
+} from '../../../components/ui';
+import { useAuth } from '../../../context/AuthContext';
+import { api, downloadAndShareXlsx } from '../../../lib/api';
+import { formatDate, fullName, todayIso } from '../../../lib/format';
+import { colors, radius, spacing } from '../../../lib/theme';
+import type { Applicant, PagedResponse } from '../../../lib/types';
 
 const PAGE_SIZE = 20;
 

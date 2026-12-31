@@ -18,7 +18,7 @@ import { colors, spacing } from '../../lib/theme';
 import type { Applicant } from '../../lib/types';
 
 export default function ApplicantProfileScreen() {
-  const { apiUrl, logout, changePassword } = useAuth();
+  const { logout, changePassword } = useAuth();
   const [me, setMe] = useState<Applicant | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -119,7 +119,7 @@ export default function ApplicantProfileScreen() {
       )}
 
       <Card>
-        <SectionHeader title="Account & Security" subtitle={`API: ${apiUrl}`} />
+        <SectionHeader title="Account & Security" />
         <OutlineButton
           title="Change Password"
           icon="lock-closed-outline"

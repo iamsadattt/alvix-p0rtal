@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Dimensions,
@@ -8,13 +8,17 @@ import {
   Platform,
   Pressable,
   StyleSheet,
+  Text,
   View,
   type PressableProps,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export const MOTION = {
+  navDuration: 240,
   easeOut: Easing.out(Easing.cubic),
   easeIn: Easing.in(Easing.cubic),
   spring: { tension: 120, friction: 14, useNativeDriver: true as const },
@@ -29,6 +33,7 @@ export function FadeInView({
   duration = 320,
   offsetY = 14,
   scaleFrom = 1,
+  opacityFrom = 0,
   style,
 }: {
   children: React.ReactNode;
@@ -36,9 +41,10 @@ export function FadeInView({
   duration?: number;
   offsetY?: number;
   scaleFrom?: number;
+  opacityFrom?: number;
   style?: StyleProp<ViewStyle>;
 }) {
-  const opacity = useRef(new Animated.Value(0)).current;
+  const opacity = useRef(new Animated.Value(opacityFrom)).current;
   const translateY = useRef(new Animated.Value(offsetY)).current;
   const scale = useRef(new Animated.Value(scaleFrom)).current;
 
@@ -122,12 +128,14 @@ export function AnimatedPressable({
 
   function handleIn(e: any) {
     if (!disabled) {
+      scale.stopAnimation();
       Animated.spring(scale, { toValue: scaleTo, ...MOTION.pressSpring }).start();
     }
     onPressIn?.(e);
   }
 
   function handleOut(e: any) {
+    scale.stopAnimation();
     Animated.spring(scale, { toValue: 1, ...MOTION.pressSpring }).start();
     onPressOut?.(e);
   }
@@ -145,15 +153,18 @@ export function AnimatedPressable({
   );
 }
 
-/** Gentle pop animation for bottom-tab icons when focused. */
+/** Material 3-inspired animated active pill + gentle pop for bottom-tab icons. */
 export function AnimatedTabIcon({
   focused,
   children,
+  pillColor = '#eff6ff',
 }: {
   focused: boolean;
   children: React.ReactNode;
+  pillColor?: string;
 }) {
-  const scale = useRef(new Animated.Value(focused ? 1.08 : 1)).current;
+  const scale = useRef(new Animated.Value(focused ? 1.04 : 1)).current;
+  const pill = useRef(new Animated.Value(focused ? 1 : 0)).current;
   const didMount = useRef(false);
 
   useEffect(() => {
@@ -161,25 +172,236 @@ export function AnimatedTabIcon({
       didMount.current = true;
       return;
     }
+    scale.stopAnimation();
+    pill.stopAnimation();
     if (focused) {
-      scale.setValue(0.86);
-      Animated.spring(scale, {
-        toValue: 1.08,
-        tension: 210,
-        friction: 11,
-        useNativeDriver: true,
-      }).start();
+      scale.setValue(0.9);
+      Animated.parallel([
+        Animated.spring(scale, {
+          toValue: 1.04,
+          tension: 240,
+          friction: 14,
+          useNativeDriver: true,
+        }),
+        Animated.timing(pill, {
+          toValue: 1,
+          duration: 180,
+          easing: MOTION.easeOut,
+          useNativeDriver: true,
+        }),
+      ]).start();
     } else {
-      Animated.spring(scale, {
-        toValue: 1,
-        tension: 180,
-        friction: 16,
-        useNativeDriver: true,
-      }).start();
+      Animated.parallel([
+        Animated.spring(scale, {
+          toValue: 1,
+          tension: 220,
+          friction: 18,
+          useNativeDriver: true,
+        }),
+        Animated.timing(pill, {
+          toValue: 0,
+          duration: 140,
+          easing: MOTION.easeOut,
+          useNativeDriver: true,
+        }),
+      ]).start();
     }
-  }, [focused, scale]);
+  }, [focused, pill, scale]);
 
-  return <Animated.View style={{ transform: [{ scale }] }}>{children}</Animated.View>;
+  return (
+    <View style={styles.tabIconWrap}>
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.tabPill,
+          {
+            backgroundColor: pillColor,
+            opacity: pill,
+            transform: [
+              {
+                scaleX: pill.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0.55, 1],
+                }),
+              },
+              {
+                scaleY: pill.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0.85, 1],
+                }),
+              },
+            ],
+          },
+        ]}
+      />
+      <Animated.View style={{ transform: [{ scale }] }}>{children}</Animated.View>
+    </View>
+  );
+}
+
+/**
+ * Flash-free native-driver micro-glide for tab screen content.
+ * Keeps opacity strictly at 1 so the underlying background never bleeds through.
+ */
+export function TabFocusSlide({
+  children,
+  style,
+  offsetY = 6,
+  duration = 160,
+}: {
+  children: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+  offsetY?: number;
+  duration?: number;
+}) {
+  const translateY = useRef(new Animated.Value(0)).current;
+  const didFocusOnce = useRef(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!didFocusOnce.current) {
+        didFocusOnce.current = true;
+        return;
+      }
+      translateY.stopAnimation();
+      translateY.setValue(offsetY);
+      const anim = Animated.timing(translateY, {
+        toValue: 0,
+        duration,
+        easing: MOTION.easeOut,
+        useNativeDriver: true,
+      });
+      anim.start();
+      return () => anim.stop();
+    }, [duration, offsetY, translateY]),
+  );
+
+  return (
+    <Animated.View style={[{ flex: 1 }, style, { transform: [{ translateY }] }]}>
+      {children}
+    </Animated.View>
+  );
+}
+
+/**
+ * Directional horizontal slide transition for bottom tabs (tap-only, native driver).
+ * - Moving to a tab further right: old screen exits left, new screen enters from right.
+ * - Moving to a tab further left: old screen exits right, new screen enters from left.
+ * Both screens stay strictly at opacity 1 on a solid surface background (zero flash).
+ */
+export function makeDirectionalTabTransition(width: number, surfaceColor = '#f8fafc') {
+  return {
+    transitionSpec: {
+      animation: 'timing' as const,
+      config: {
+        duration: MOTION.navDuration,
+        easing: MOTION.easeOut,
+      },
+    },
+    sceneStyleInterpolator: ({ current }: { current: { progress: Animated.AnimatedInterpolation<number> } }) => ({
+      sceneStyle: {
+        opacity: 1,
+        backgroundColor: surfaceColor,
+        transform: [
+          {
+            translateX: current.progress.interpolate({
+              inputRange: [-1, 0, 1],
+              outputRange: [-width, 0, width],
+            }),
+          },
+        ],
+      },
+    }),
+  };
+}
+
+/**
+ * Matching edge-to-edge horizontal stack transition for JSStack (same duration & easing
+ * as bottom-tab slides, because Android NativeStack ignores custom animationDuration and
+ * hardcodes config_mediumAnimTime = 400ms).
+ */
+export function makeUnifiedStackTransition(surfaceColor = '#f8fafc') {
+  const spec = {
+    animation: 'timing' as const,
+    config: {
+      duration: MOTION.navDuration,
+      easing: MOTION.easeOut,
+    },
+  };
+  return {
+    transitionSpec: { open: spec, close: spec },
+    cardStyleInterpolator: ({
+      current,
+      next,
+      layouts: { screen },
+    }: {
+      current: { progress: Animated.AnimatedInterpolation<number> };
+      next?: { progress: Animated.AnimatedInterpolation<number> };
+      layouts: { screen: { width: number } };
+    }) => {
+      const translateFocused = current.progress.interpolate({
+        inputRange: [0, 1],
+        outputRange: [screen.width, 0],
+        extrapolate: 'clamp',
+      });
+      const translateUnfocused = next
+        ? next.progress.interpolate({
+            inputRange: [0, 1],
+            outputRange: [0, -screen.width],
+            extrapolate: 'clamp',
+          })
+        : 0;
+      return {
+        cardStyle: {
+          opacity: 1,
+          backgroundColor: surfaceColor,
+          transform: [
+            {
+              translateX: Animated.add(translateFocused, translateUnfocused),
+            },
+          ],
+        },
+      };
+    },
+  };
+}
+
+/** Fixed top navy header bar rendered outside <Tabs> so tab slides never move or fade it. */
+export function AnchoredHeader({
+  title,
+  backgroundColor = '#0e1630',
+}: {
+  title: string;
+  backgroundColor?: string;
+}) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.anchoredHeader, { paddingTop: insets.top, backgroundColor }]}>
+      <View style={styles.anchoredHeaderInner}>
+        <Text style={styles.anchoredHeaderTitle} numberOfLines={1}>
+          {title}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+/** Tab bar press wrapper without React Navigation's oversized grey Android ripple. */
+export function CleanTabButton({
+  android_ripple: _ignored,
+  style,
+  children,
+  ...rest
+}: any) {
+  return (
+    <Pressable
+      {...rest}
+      android_ripple={{ color: 'transparent', borderless: false }}
+      style={({ pressed }) => [style, pressed && { opacity: 0.9 }]}
+    >
+      {children}
+    </Pressable>
+  );
 }
 
 /** Custom fade-backdrop + spring slide-up sheet modal with smooth exit animation. */
@@ -203,6 +425,7 @@ export function AnimatedSheetModal({
   const screenH = Dimensions.get('window').height;
 
   useEffect(() => {
+    progress.stopAnimation();
     if (visible) {
       setRendered(true);
       Animated.spring(progress, {
@@ -239,7 +462,13 @@ export function AnimatedSheetModal({
   });
 
   return (
-    <Modal visible={rendered} transparent animationType="none" onRequestClose={onClose}>
+    <Modal
+      visible={rendered}
+      transparent
+      statusBarTranslucent
+      animationType="none"
+      onRequestClose={onClose}
+    >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={[styles.overlay, centered && styles.centered]}
@@ -345,5 +574,30 @@ const styles = StyleSheet.create({
   centered: {
     justifyContent: 'center',
     padding: 20,
+  },
+  tabIconWrap: {
+    width: 56,
+    height: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tabPill: {
+    position: 'absolute',
+    width: 54,
+    height: 30,
+    borderRadius: 15,
+  },
+  anchoredHeader: {
+    width: '100%',
+  },
+  anchoredHeaderInner: {
+    height: 56,
+    paddingHorizontal: 18,
+    justifyContent: 'center',
+  },
+  anchoredHeaderTitle: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 17,
   },
 });

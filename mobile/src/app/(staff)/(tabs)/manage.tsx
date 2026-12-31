@@ -2,10 +2,10 @@ import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { AnimatedPressable, FadeInView } from '../../components/motion';
-import { Card, SectionHeader } from '../../components/ui';
-import { useAuth } from '../../context/AuthContext';
-import { colors, radius, spacing } from '../../lib/theme';
+import { AnimatedPressable } from '../../../components/motion';
+import { Card, SectionHeader } from '../../../components/ui';
+import { useAuth } from '../../../context/AuthContext';
+import { colors, radius, spacing } from '../../../lib/theme';
 
 interface MenuItem {
   title: string;
@@ -73,31 +73,28 @@ export default function StaffManageScreen() {
             : 'Create, edit, and toggle active status (Super Admin deletes)'
         }
       />
-      <FadeInView delay={0} offsetY={12}>
-        <Card style={styles.listCard}>
-          {MASTER_ITEMS.map((item, idx) => (
-            <FadeInView key={item.route} delay={40 + idx * 45} offsetY={10}>
-              <AnimatedPressable
-                onPress={() => router.push(item.route)}
-                scaleTo={0.975}
-                style={[styles.row, idx === MASTER_ITEMS.length - 1 && styles.lastRow]}
-              >
-                <View style={[styles.iconWrap, { backgroundColor: `${item.color}18` }]}>
-                  <Ionicons name={item.icon} size={20} color={item.color} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.title}>{item.title}</Text>
-                  <Text style={styles.sub}>{item.subtitle}</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={colors.subtle} />
-              </AnimatedPressable>
-            </FadeInView>
-          ))}
-        </Card>
-      </FadeInView>
+      <Card style={styles.listCard}>
+        {MASTER_ITEMS.map((item, idx) => (
+          <AnimatedPressable
+            key={item.route}
+            onPress={() => router.push(item.route)}
+            scaleTo={0.975}
+            style={[styles.row, idx === MASTER_ITEMS.length - 1 && styles.lastRow]}
+          >
+            <View style={[styles.iconWrap, { backgroundColor: `${item.color}18` }]}>
+              <Ionicons name={item.icon} size={20} color={item.color} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.title}>{item.title}</Text>
+              <Text style={styles.sub}>{item.subtitle}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.subtle} />
+          </AnimatedPressable>
+        ))}
+      </Card>
 
       {isSuper && (
-        <FadeInView delay={240} offsetY={14}>
+        <>
           <SectionHeader title="Administration" subtitle="Super Admin only" />
           <Card style={styles.listCard}>
             <AnimatedPressable
@@ -117,7 +114,7 @@ export default function StaffManageScreen() {
               <Ionicons name="chevron-forward" size={18} color={colors.subtle} />
             </AnimatedPressable>
           </Card>
-        </FadeInView>
+        </>
       )}
     </ScrollView>
   );
