@@ -8,6 +8,8 @@ import { DbExceptionFilter } from './common/filters/db-exception.filter';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  // Respect X-Forwarded-* headers behind Vercel / reverse proxies for rate-limiting & secure cookies.
+  app.getHttpAdapter().getInstance().set('trust proxy', 1);
 
   // ── Security headers ───────────────────────────────────────────────────────
   app.use(

@@ -6,9 +6,13 @@ try {
   if (match) backendUrl = match[1].trim();
 } catch (e) {}
 
-/** Browser calls /api/* (same origin) and Next proxies to NestJS, so the HttpOnly cookie is first-party. */
+/**
+ * In local dev, Next.js proxies /api/* to NestJS so the HttpOnly cookie is first-party.
+ * On Vercel Services, top-level vercel.json routes /api/* directly to the backend service.
+ */
 module.exports = {
   async rewrites() {
+    if (process.env.VERCEL && !process.env.BACKEND_URL) return [];
     return [{ source: '/api/:path*', destination: `${process.env.BACKEND_URL || backendUrl}/:path*` }];
   },
 };
