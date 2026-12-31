@@ -17,3 +17,7 @@ export class ChangePasswordDto {
 export class ResetPasswordDto {
   @IsString() @MinLength(8) @MaxLength(128) newPassword: string;
 }
+
+export class RefreshTokenDto {
+  @IsString() @MinLength(16) @MaxLength(256) refreshToken: string;
+}

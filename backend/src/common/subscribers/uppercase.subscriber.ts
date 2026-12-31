@@ -1,7 +1,7 @@
 import { EntityMetadata, EntitySubscriberInterface, EventSubscriber, InsertEvent, UpdateEvent } from 'typeorm';
 
 /** Properties that must keep the user's casing. */
-const KEEP = new Set(['email', 'website', 'passwordHash']);
+const KEEP = new Set(['email', 'website', 'passwordHash', 'tokenHash']);
 
 /**
  * Single chokepoint: every string column written through TypeORM is trimmed and stored in UPPERCASE,
